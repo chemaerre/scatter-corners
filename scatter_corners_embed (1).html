@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corners — Goles a favor vs. en contra | LaLiga Hypermotion 2025-26</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #ffffff; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px 20px 12px; }
+  .header { width: 100%; margin-bottom: 10px; }
+  .header h1 { font-size: 13px; font-weight: 600; color: #111; margin-bottom: 2px; }
+  .header p { font-size: 11px; color: #999; }
+  .chart-wrap { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  #tooltip {
+    position: fixed; background: #ffffff; border: 0.5px solid #cccccc;
+    border-radius: 7px; padding: 7px 11px; font-size: 11px;
+    pointer-events: none; display: none; min-width: 150px; color: #111; z-index: 100;
+  }
+  #tooltip .t-name { font-weight: 600; font-size: 12px; margin-bottom: 3px; }
+  #tooltip .t-row { color: #666; display: flex; justify-content: space-between; gap: 14px; line-height: 1.7; }
+  #tooltip .t-val { font-weight: 600; color: #111; }
+  .dot { cursor: pointer; }
+  .legend { display: flex; align-items: center; gap: 16px; margin-top: 6px; font-size: 10px; color: #888; width: 100%; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .footer { width: 100%; margin-top: 6px; font-size: 9px; color: #ccc; text-align: right; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Saques de esquina — Goles a favor vs. goles en contra</h1>
+  <p>LaLiga Hypermotion 2025-26 · J34 · Fuente: Mediacoach</p>
+</div>
+
+<div class="chart-wrap">
+  <div id="tooltip">
+    <div class="t-name" id="tt-name"></div>
+    <div class="t-row"><span>Goles a favor</span><span class="t-val" id="tt-gf"></span></div>
+    <div class="t-row"><span>Goles en contra</span><span class="t-val" id="tt-gc"></span></div>
+    <div class="t-row"><span>Diferencia</span><span class="t-val" id="tt-diff"></span></div>
+  </div>
+  <svg viewBox="0 0 620 400">
+    <title>Scatter corners LaLiga Hypermotion 2025-26</title>
+    <g id="g"></g>
+  </svg>
+</div>
+
+<div class="legend">
+  <div class="legend-item">
+    <svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#E24B4A"/></svg>
+    Real Zaragoza
+  </div>
+  <div class="legend-item">
+    <svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#378ADD" fill-opacity="0.75"/></svg>
+    Resto de equipos
+  </div>
+  <div class="legend-item">
+    <svg width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke="#aaa" stroke-width="1" stroke-dasharray="4 3"/></svg>
+    Mediana
+  </div>
+</div>
+
+<div class="footer">Elaboración: @chemarrebravo</div>
+
+<script>
+const teams = [
+  {name:"CD Castellón",       gf:11, gc:1,  cx:544.7, cy:64.0 },
+  {name:"Real Racing Club",   gf:10, gc:5,  cx:499.3, cy:200.0},
+  {name:"FC Andorra",         gf:9,  gc:7,  cx:454.0, cy:268.0},
+  {name:"Real Valladolid CF", gf:7,  gc:2,  cx:363.3, cy:98.0 },
+  {name:"Ceuta",              gf:7,  gc:4,  cx:363.3, cy:166.0},
+  {name:"UD Almería",         gf:6,  gc:3,  cx:318.0, cy:132.0},
+  {name:"UD Las Palmas",      gf:6,  gc:2,  cx:318.0, cy:88.0 },
+  {name:"SD Huesca",          gf:4,  gc:2,  cx:227.3, cy:108.0},
+  {name:"SD Eibar",           gf:5,  gc:8,  cx:272.7, cy:302.0},
+  {name:"Burgos CF",          gf:4,  gc:1,  cx:227.3, cy:64.0 },
+  {name:"Cádiz CF",           gf:4,  gc:4,  cx:227.3, cy:166.0},
+  {name:"Albacete BP",        gf:4,  gc:6,  cx:216.0, cy:228.0},
+  {name:"Córdoba CF",         gf:4,  gc:6,  cx:227.3, cy:242.0},
+  {name:"Málaga CF",          gf:4,  gc:6,  cx:238.6, cy:228.0},
+  {name:"Granada CF",         gf:4,  gc:7,  cx:227.3, cy:268.0},
+  {name:"Real Sporting",      gf:3,  gc:4,  cx:182.0, cy:166.0},
+  {name:"CD Mirandés",        gf:2,  gc:4,  cx:136.7, cy:166.0},
+  {name:"CD Leganés",         gf:2,  gc:5,  cx:136.7, cy:200.0},
+  {name:"RC Deportivo",       gf:2,  gc:7,  cx:128.0, cy:274.0},
+  {name:"Real Sociedad B",    gf:2,  gc:7,  cx:145.4, cy:274.0},
+  {name:"Real Zaragoza",      gf:2,  gc:8,  cx:136.7, cy:302.0},
+  {name:"Cultural Leonesa",   gf:1,  gc:5,  cx:91.3,  cy:200.0},
+];
+
+const ml={top:28,right:28,bottom:44,left:42};
+const W=620, H=400;
+const w=W-ml.left-ml.right, h=H-ml.top-ml.bottom;
+const maxGF=12, maxGC=10;
+const medGF=4, medGC=5;
+
+function sx(v){ return ml.left + v/maxGF*w; }
+function sy(v){ return ml.top  + v/maxGC*h; }
+
+const g = document.getElementById('g');
+function el(tag,attrs,par){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const[k,v]of Object.entries(attrs)) e.setAttribute(k,v);
+  if(par) par.appendChild(e);
+  return e;
+}
+
+const gc='rgba(0,0,0,0.055)', ac='rgba(0,0,0,0.2)', mc='rgba(0,0,0,0.28)', qc='rgba(0,0,0,0.16)', ts='#aaa';
+
+for(let v=0;v<=maxGF;v+=2) el('line',{x1:sx(v),y1:ml.top,x2:sx(v),y2:ml.top+h,stroke:gc,'stroke-width':'0.5'},g);
+for(let v=0;v<=maxGC;v+=2) el('line',{x1:ml.left,y1:sy(v),x2:ml.left+w,y2:sy(v),stroke:gc,'stroke-width':'0.5'},g);
+
+el('line',{x1:ml.left,y1:ml.top,x2:ml.left+w,y2:ml.top,stroke:ac,'stroke-width':'0.7'},g);
+el('line',{x1:ml.left,y1:ml.top,x2:ml.left,y2:ml.top+h,stroke:ac,'stroke-width':'0.7'},g);
+
+for(let v=0;v<=maxGF;v+=2){
+  const t=el('text',{x:sx(v),y:ml.top+h+14,'text-anchor':'middle','font-size':'10',fill:ts},g);
+  t.textContent=v;
+}
+for(let v=0;v<=maxGC;v+=2){
+  const t=el('text',{x:ml.left-7,y:sy(v)+4,'text-anchor':'end','font-size':'10',fill:ts},g);
+  t.textContent=v;
+}
+
+let t;
+t=el('text',{x:ml.left+w/2,y:H-4,'text-anchor':'middle','font-size':'11',fill:ts},g); t.textContent='Goles a favor de corner';
+t=el('text',{x:10,y:ml.top+h/2,'text-anchor':'middle','font-size':'11',fill:ts,transform:`rotate(-90,10,${ml.top+h/2})`},g); t.textContent='Goles en contra de corner';
+
+const mxX=sx(medGF), myY=sy(medGC);
+el('line',{x1:mxX,y1:ml.top,x2:mxX,y2:ml.top+h,stroke:mc,'stroke-width':'1','stroke-dasharray':'4 3'},g);
+el('line',{x1:ml.left,y1:myY,x2:ml.left+w,y2:myY,stroke:mc,'stroke-width':'1','stroke-dasharray':'4 3'},g);
+
+t=el('text',{x:mxX+3,y:ml.top+9,'font-size':'9',fill:mc},g); t.textContent=`med. ${medGF}`;
+t=el('text',{x:ml.left+3,y:myY-3,'font-size':'9',fill:mc},g); t.textContent=`med. ${medGC}`;
+
+const ql=[
+  {text:'eficientes',   x:mxX+(ml.left+w-mxX)/2, y:ml.top+(myY-ml.top)/2},
+  {text:'vulnerables',  x:mxX+(ml.left+w-mxX)/2, y:myY+(ml.top+h-myY)/2},
+  {text:'equilibrados', x:ml.left+(mxX-ml.left)/2,y:ml.top+(myY-ml.top)/2},
+  {text:'ineficaces',   x:ml.left+(mxX-ml.left)/2,y:myY+(ml.top+h-myY)/2},
+];
+for(const q of ql){
+  t=el('text',{x:q.x,y:q.y,'text-anchor':'middle','font-size':'10',fill:qc,'font-style':'italic'},g);
+  t.textContent=q.text;
+}
+
+const tooltip=document.getElementById('tooltip');
+
+teams.forEach(team=>{
+  const isZ=team.name==='Real Zaragoza';
+  const r=isZ?7:5.5;
+  const circle=el('circle',{
+    cx:team.cx, cy:team.cy, r,
+    fill:isZ?'#E24B4A':'#378ADD',
+    'fill-opacity':isZ?'1':'0.75',
+    stroke:isZ?'#A32D2D':'#185FA5',
+    'stroke-width':isZ?'1.5':'0.8',
+    class:'dot'
+  },g);
+
+  circle.addEventListener('mouseenter',()=>{
+    circle.setAttribute('r',r+2);
+    document.getElementById('tt-name').textContent=team.name;
+    document.getElementById('tt-gf').textContent=team.gf;
+    document.getElementById('tt-gc').textContent=team.gc;
+    const diff=team.gf-team.gc;
+    const de=document.getElementById('tt-diff');
+    de.textContent=(diff>0?'+':'')+diff;
+    de.style.color=diff>0?'#3a7d0a':diff<0?'#E24B4A':'#111';
+    tooltip.style.display='block';
+  });
+  circle.addEventListener('mousemove',e=>{
+    tooltip.style.left=(e.clientX+14)+'px';
+    tooltip.style.top=(e.clientY-10)+'px';
+  });
+  circle.addEventListener('mouseleave',()=>{
+    circle.setAttribute('r',r);
+    tooltip.style.display='none';
+  });
+});
+</script>
+</body>
+</html>
